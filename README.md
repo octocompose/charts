@@ -12,10 +12,10 @@ commits.
 Point `octoctl` at a chart reference to initialize a deployment:
 
 ```bash
-octoctl octo init octocompose.dev/apps/penpot@v2.19.5/r1 ./my-penpot
+octoctl octo init octocompose.dev/apps/penpot ./penpot
 ```
 
-Chart references are Go-style paths with a version suffix:
+Chart references are Go-style paths with an optional version suffix:
 
 - `octocompose.dev/apps/penpot@v2.19.5/r1` - exact version and
   packaging revision (`octocompose.dev` is the permanent vanity alias for
@@ -137,13 +137,13 @@ End users never edit chart files: they override with plain `values:` under the
 
 ## Authoring
 
-| Command                                           | Purpose                                                                               |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `octoctl octo chart init --repo <dir>`            | Scaffold a charts monorepo root (`cue.mod/`, `signers/`, `library/`, `apps/`)         |
+| Command                                           | Purpose                                                                                          |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `octoctl octo chart init --repo <dir>`            | Scaffold a charts monorepo root (`cue.mod/`, `signers/`, `library/`, `apps/`)                    |
 | `octoctl octo chart init <dir>`                   | Scaffold a new chart (`chart.cue`, `config.cue`, `services.cue`, `examples/default/values.yaml`) |
-| `octoctl octo chart version <from-dir> <new-ver>` | Copy a version dir to a sibling revision/version, update metadata, validate           |
-| `octoctl octo chart push <version-dir>`           | Validate, enforce immutability, SSH-sign and push an `apps/` release                  |
-| `octoctl octo chart merge <pr-id>`                | Fetch a PR, validate immutability, `library/` and `apps/`, SSH-sign locally, and push |
+| `octoctl octo chart version <from-dir> <new-ver>` | Copy a version dir to a sibling revision/version, update metadata, validate                      |
+| `octoctl octo chart push <version-dir>`           | Validate, enforce immutability, SSH-sign and push an `apps/` release                             |
+| `octoctl octo chart merge <pr-id>`                | Fetch a PR, validate immutability, `library/` and `apps/`, SSH-sign locally, and push            |
 
 `octoctl octo chart push` validates the `<semver>/r<N>` path and CUE against the
 Compose Spec, confirms every example under `examples/`
@@ -177,7 +177,7 @@ x-octocompose:
   charts:
     - chart: octocompose.dev/apps/penpot
       values:
-        prefix: prod-   # prod-backend, prod-postgres, prod-assets, prod-dnscrypt, ...
+        prefix: prod- # prod-backend, prod-postgres, prod-assets, prod-dnscrypt, ...
         # prefix: ""    # backend, postgres, assets, ... (app's own service keeps the app name)
 ```
 
