@@ -1,0 +1,8 @@
+port: 2283
+timezone: Europe/Vienna
+
+# Bind the media library and database to host paths
+# (UPLOAD_LOCATION / DB_DATA_LOCATION in .env) instead of named volumes
+storage:
+  library: /srv/immich/library
+  postgres: /srv/immich/postgres
