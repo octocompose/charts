@@ -1,0 +1,6 @@
+{
+  "aliases": {
+    "ubuntu": ["resolute", "noble", "jammy", "focal", "bionic", "xenial"],
+    "ubi": ["ubi10", "ubi9", "ubi"]
+  }
+}

@@ -1,0 +1,4 @@
+public_uri: http://localhost:9001
+smtp:
+  host: mail.example.com
+  from: penpot@example.com

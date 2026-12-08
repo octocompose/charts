@@ -1,0 +1,86 @@
+name: immutability
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check-immutability:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check apps/ immutability
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            if git rev-parse --verify -q HEAD^2 >/dev/null; then
+              BASE_SHA="$(git rev-parse HEAD^1)"
+            else
+              BASE_SHA="$PR_BASE_SHA"
+            fi
+          else
+            BASE_SHA="$PUSH_BEFORE_SHA"
+          fi
+
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            echo "No previous commit to compare against; skipping immutability check."
+            exit 0
+          fi
+
+          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          fi
+
+          echo "Checking apps/ immutability against ${BASE_SHA}..."
+
+          violations=()
+          while IFS= read -r -d '' status && IFS= read -r -d '' path; do
+            if [ "$status" != "A" ]; then
+              violations+=("[$status] $path (existing files under apps/ are immutable)")
+              continue
+            fi
+
+            # A release ends at the first <semver>/r<N> pair; any depth below
+            # apps/ is allowed (e.g. apps/vendor/demo/v1.0.0/r1).
+            IFS='/' read -r -a segments <<< "$path"
+            release_dir=""
+            for ((i = 1; i < ${#segments[@]} - 1; i++)); do
+              if [[ "${segments[i]}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9a-z.]+)?$ && "${segments[i+1]}" =~ ^r[1-9][0-9]*$ ]]; then
+                release_dir="$(IFS=/; echo "${segments[*]:0:i+2}")"
+                break
+              fi
+            done
+            if [ -n "$release_dir" ]; then
+              if git cat-file -e "${BASE_SHA}:${release_dir}" 2>/dev/null; then
+                violations+=("[A] $path (cannot add files to already-released directory ${release_dir}/)")
+              fi
+            fi
+          done < <(git diff --name-status --no-renames -z "$BASE_SHA" HEAD -- apps)
+
+          if [ "${#violations[@]}" -gt 0 ]; then
+            echo "::error::Immutability check failed for apps/."
+            for v in "${violations[@]}"; do
+              echo "  - $v"
+            done
+            echo ""
+            echo "Released versions under apps/ are immutable."
+            echo "Create a new revision directory instead (e.g. 'octoctl octo chart version <from-dir> r<N+1>')."
+            exit 1
+          fi
+
+          echo "Immutability check passed."

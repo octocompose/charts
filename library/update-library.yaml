@@ -1,0 +1,84 @@
+---
+name: update-library
+
+# Bot: bump stale library tracks to the newest upstream registry tags and open
+# a PR. Review the PR, then merge it with `just merge-pr <pr-number>`
+# (= `octoctl octo chart merge <pr-id>`), which validates immutability and CUE,
+# SSH-signs locally, and pushes to main.
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-library
+  cancel-in-progress: false
+
+jobs:
+  bump-library-tracks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check for stale library tracks
+        id: check
+        run: |
+          if python3 scripts/check.py library; then
+            echo "stale=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "stale=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Bump stale tracks
+        if: steps.check.outputs.stale == '1'
+        run: |
+          python3 scripts/check.py library --fix | tee /tmp/fix.log
+
+      - name: Open or update PR
+        if: steps.check.outputs.stale == '1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          BRANCH="bot/library-updates"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add -A -- library
+          git add -A -- packages 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+            exit 0
+          fi
+          git commit -m "chore(library): bump stale upstream image tags"
+          git push --force-with-lease origin "$BRANCH"
+
+          {
+            echo "Automated bump of stale \`library/\` tracks to the newest upstream registry tags."
+            echo
+            echo '```'
+            cat /tmp/fix.log
+            echo '```'
+            echo
+            echo "Merge after review with \`just merge-pr <pr-number>\`"
+            echo '(\`octoctl octo chart merge <pr-id>\`: validates immutability + CUE, SSH-signs, pushes).'
+          } > /tmp/body.md
+
+          if [ "$(gh pr list --head "$BRANCH" --state open --json number --jq 'length')" = "0" ]; then
+            gh pr create \
+              --title "chore(library): bump stale upstream image tags" \
+              --body-file /tmp/body.md \
+              --head "$BRANCH" \
+              --base main
+          else
+            echo "PR for $BRANCH already open; the push above updated it."
+          fi

@@ -1,0 +1,3 @@
+port: 8080
+timezone: Europe/Vienna
+public_access: true
