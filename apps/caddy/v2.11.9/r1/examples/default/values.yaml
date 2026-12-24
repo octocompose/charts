@@ -1,0 +1,7 @@
+acme_email: admin@example.com
+ports:
+  external:
+    "80":
+      host: "80"
+    "443":
+      host: "443"

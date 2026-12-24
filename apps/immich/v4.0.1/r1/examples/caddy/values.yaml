@@ -1,0 +1,28 @@
+timezone: Europe/Vienna
+
+# Reverse-proxied by caddy: the server's host port is cleared (an empty host
+# side renders no ports at all), so caddy reaches it on the project network
+# instead.
+ports:
+  server:
+    "2283":
+      host: ""
+
+# Global `incus-templated` feature payloads, keyed by service short name and
+# label prefix (the targets declared in the operator+context block of the
+# global config, e.g. caddy-external / caddy-internal). Each payload becomes a
+# service label on the rendered immich_server, which incus-templated renders
+# into its caddyfile. Inert when the feature is not enabled for the target's
+# operator+context, so this file stays valid on every operator.
+features:
+  incus-templated:
+    server:
+      # Compressed one-liner: becomes the single label caddy-external.
+      "caddy-external": "immich.example.com,upstream=2283"
+      # Structured payload: every subkey becomes a caddy-internal.<subkey>
+      # label, for multi-vhost setups and per-vhost redirects.
+      caddy-internal:
+        "0.domain": "immich.example.com"
+        "0.upstream": "2283"
+        "0.template": "internal_acme.caddyfile"
+        "0.redirs.0": "www.immich.example.com,uri"

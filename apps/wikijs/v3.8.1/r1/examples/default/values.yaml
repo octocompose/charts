@@ -1,0 +1,5 @@
+ports:
+  wiki:
+    "3000":
+      host: "3000"
+timezone: Europe/Vienna

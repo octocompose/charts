@@ -1,0 +1,47 @@
+{
+  description = "go-orb development environment";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    flake-parts.url = "github:hercules-ci/flake-parts";
+  };
+
+  outputs =
+    inputs@{ flake-parts, ... }:
+    flake-parts.lib.mkFlake { inherit inputs; } {
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+        "x86_64-darwin"
+        "aarch64-darwin"
+      ];
+
+      perSystem = { pkgs, ... }: {
+        devShells.default = pkgs.mkShell {
+          packages = with pkgs; [
+            go
+            gotestsum
+            just
+            golangci-lint
+            python3
+            jq
+            nix
+            curl
+            git
+            unzip
+            shellcheck
+            prettier
+
+            cue
+            age
+            age-plugin-yubikey
+          ];
+
+          env = {
+            CGO_ENABLED = "1";
+            GOTOOLCHAIN = "go1.27.5";
+          };
+        };
+      };
+    };
+}

@@ -1,0 +1,6 @@
+ports:
+  wiki:
+    "8080":
+      host: "8080"
+timezone: Europe/Vienna
+public_access: true

@@ -1,0 +1,5 @@
+domain: https://vault.example.com
+ports:
+  vaultwarden:
+    "80":
+      host: "8080"

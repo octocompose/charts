@@ -1,0 +1,4 @@
+ports:
+  apt-cacher-ng:
+    "3142":
+      host: "3142"

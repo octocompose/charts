@@ -1,0 +1,10 @@
+zone: lan
+ports:
+  pdns:
+    "53/tcp":
+      host: "5353"
+    "53/udp":
+      host: "5353"
+  admin:
+    "80":
+      host: "8080"

@@ -1,0 +1,6 @@
+ports:
+  kimai:
+    "8001":
+      host: "8080"
+timezone: Europe/Vienna
+trusted_hosts: kimai.example.com

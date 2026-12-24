@@ -1,0 +1,7 @@
+ports:
+  server:
+    "2283":
+      host: "2283"
+timezone: Europe/Vienna
+
+rootless: true

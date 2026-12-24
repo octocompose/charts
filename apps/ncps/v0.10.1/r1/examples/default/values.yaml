@@ -1,0 +1,5 @@
+hostname: ncps.example.com
+ports:
+  ncps:
+    "8501":
+      host: "8501"

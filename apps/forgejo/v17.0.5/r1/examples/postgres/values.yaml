@@ -1,0 +1,7 @@
+database: true
+ports:
+  forgejo:
+    "3000":
+      host: "3000"
+    "22":
+      host: "222"

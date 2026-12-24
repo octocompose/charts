@@ -1,0 +1,5 @@
+ports:
+  registry:
+    "8080":
+      host: "8080"
+log_level: info

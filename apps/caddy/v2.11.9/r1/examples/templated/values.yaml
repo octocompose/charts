@@ -1,0 +1,27 @@
+flavor: caddy-cloudflare
+acme_email: admin@example.com
+internal: true
+
+templated:
+  enabled: true
+  incus: https://10.167.160.2:8443
+  templates: ./templates
+  preset: caddy
+  project: caddy
+
+network:
+  external: incusbr0
+  subnet: 10.179.214.0/23
+  gateway: 10.179.214.1
+  static:
+    caddy-external:
+      ipv4: 10.179.214.5
+    caddy-internal:
+      ipv4: 10.179.214.6
+
+ports:
+  external:
+    "80":
+      host: "80"
+    "443":
+      host: "443"

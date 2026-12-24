@@ -1,0 +1,59 @@
+name: validate
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  cue-vet:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup CUE
+        uses: cue-lang/setup-cue@v1
+        with:
+          version: latest
+
+      - name: Validate CUE module
+        run: cue vet -c=false ./...
+
+  charts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup CUE
+        uses: cue-lang/setup-cue@v1
+        with:
+          version: latest
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: "1.27.x"
+          check-latest: true
+          cache: false
+
+      # octoctl renders and validates; the checks below shell out to it. It
+      # tracks main until the CLI cuts tagged releases - pin a ref here once
+      # one exists.
+      - name: Install octoctl
+        env:
+          GOTOOLCHAIN: auto
+        run: |
+          go install github.com/octocompose/octoctl/cmd/octoctl@main
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Validate app charts and their examples
+        run: python3 scripts/check.py apps
+
+      - name: Render and validate every package version and variant
+        run: python3 scripts/check.py packages
