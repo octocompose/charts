@@ -1,0 +1,11 @@
+ports:
+  server:
+    "2283":
+      host: "2283"
+timezone: Europe/Vienna
+
+# Intel iGPU: VAAPI transcoding + OpenVINO inference
+transcoding: vaapi
+ml_acceleration: openvino
+
+monitoring: true
