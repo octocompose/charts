@@ -1,6 +1,5 @@
 ports:
-  gitea:
+  wiki:
     "3000":
       host: "3000"
-    "22":
-      host: "222"
+timezone: Europe/Vienna

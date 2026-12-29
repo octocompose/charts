@@ -1,6 +1,6 @@
 @if(incus)
 
-package gitea
+package kimai
 
 import (
 	st "github.com/octocompose/charts/lib/incus-storage/r1:incusstorage"
