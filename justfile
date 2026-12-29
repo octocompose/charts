@@ -14,7 +14,7 @@ fix:
 
 # Bump every local app major to its newest same-major upstream tag and scaffold
 # releases for upstream majors newer than the newest local dir, via
-# `octoctl octo chart version`. New majors copy the previous config forward -
+# `octoctl octo chart copy`. New majors copy the previous config forward -
 # review them for upgrade hooks.
 fix-apps:
     python3 scripts/check.py upstream --fix

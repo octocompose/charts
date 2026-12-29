@@ -15,7 +15,7 @@ Subcommands:
   check.py upstream [--fix]  every local app major vs its newest same-major
                              upstream tag; --fix also scaffolds release dirs
                              for upstream majors newer than the newest local
-                             one (via `octoctl octo chart version`)
+                             one (via `octoctl octo chart copy`)
 
 Tags are listed through the pull-through cache when one is configured:
 `DOCKER_PROXY` for docker.io images and `GHCR_PROXY` for ghcr.io ones (bare
@@ -65,7 +65,11 @@ def release_dirs_under(root):
         d = stack.pop()
         for child in sorted(p for p in d.iterdir() if p.is_dir()):
             if SEMVER_DIR_RE.match(child.name):
-                revs = sorted(p for p in child.iterdir() if p.is_dir() and REVISION_DIR_RE.match(p.name))
+                revs = sorted(
+                    p
+                    for p in child.iterdir()
+                    if p.is_dir() and REVISION_DIR_RE.match(p.name)
+                )
                 if revs:
                     yield from revs
                     continue
@@ -100,8 +104,12 @@ def fetch(url, headers=None):
             if e.code != 429 or attempt == 3:
                 raise
             retry_after = e.headers.get("Retry-After") or ""
-            wait = min(int(retry_after), 60) if retry_after.isdigit() else 5 * 2 ** attempt
-            print(f"check.py: rate limited by {url}, retrying in {wait}s", file=sys.stderr)
+            wait = (
+                min(int(retry_after), 60) if retry_after.isdigit() else 5 * 2**attempt
+            )
+            print(
+                f"check.py: rate limited by {url}, retrying in {wait}s", file=sys.stderr
+            )
             time.sleep(wait)
 
 
@@ -166,9 +174,15 @@ def registry_tags(image, default, token_url, token_headers=None):
         except urllib.error.HTTPError as e:
             if e.code not in NO_TAGS_CODES:
                 raise
-            print(f"check.py: {base} cannot list tags ({e.code}), using {default}", file=sys.stderr)
+            print(
+                f"check.py: {base} cannot list tags ({e.code}), using {default}",
+                file=sys.stderr,
+            )
         except urllib.error.URLError as e:
-            print(f"check.py: {base} unreachable ({e.reason}), using {default}", file=sys.stderr)
+            print(
+                f"check.py: {base} unreachable ({e.reason}), using {default}",
+                file=sys.stderr,
+            )
     token = json.loads(fetch(token_url.format(image=image), token_headers)[0])["token"]
     return list_tags(default + path, {"Authorization": f"Bearer {token}"}, default)
 
@@ -266,7 +280,7 @@ def expected_tag(track, tags, aliases):
     want_major = int(m.group(1)) if m else None
     if track.startswith("latest"):
         want_major = None
-        want_variant = track[len("latest"):].lstrip("-") or None
+        want_variant = track[len("latest") :].lstrip("-") or None
     best = None
     for t in tags:
         core = core_tuple(t)
@@ -300,10 +314,18 @@ def pick_tag(track, tags, aliases):
     core = core_tuple(newest)
     m = re.match(r"^(?:latest|v\d+)(?:-([a-z0-9.]+))?$", track)
     want = m.group(1) if m else None
-    cands = [t for t in tags if core_tuple(t) == core and not PRERELEASE_RE.search(variant(t) or "")]
+    cands = [
+        t
+        for t in tags
+        if core_tuple(t) == core and not PRERELEASE_RE.search(variant(t) or "")
+    ]
     if want:
         fams = aliases.get(want, {want})
-        cands = [t for t in cands if not variant(t) or (variant(t) or "").lstrip("-").startswith(tuple(fams))]
+        cands = [
+            t
+            for t in cands
+            if not variant(t) or (variant(t) or "").lstrip("-").startswith(tuple(fams))
+        ]
     else:
         cands = [t for t in cands if not variant(t)]
     return max(cands, key=lambda t: len(variant(t) or "")) if cands else newest
@@ -311,7 +333,7 @@ def pick_tag(track, tags, aliases):
 
 def fix(cue, image, new_tag):
     cur_tag = image.split(":", 1)[1]
-    cue.write_text(cue.read_text().replace(f":{cur_tag}\"", f":{new_tag}\""))
+    cue.write_text(cue.read_text().replace(f':{cur_tag}"', f':{new_tag}"'))
 
 
 def normalize_package_path(p):
@@ -325,7 +347,7 @@ def normalize_package_path(p):
     parts = [x for x in Path(p).parts if x != "."]
     anchored = "packages" in parts
     if anchored:
-        parts = parts[parts.index("packages") + 1:]
+        parts = parts[parts.index("packages") + 1 :]
         prefix = "packages/"
     else:
         if parts and parts[0] == "library":
@@ -360,10 +382,13 @@ def read_package(pkg_dir):
     """Read a library package (tags, versions, channels) through octoctl."""
     r = subprocess.run(
         ["octoctl", "octo", "chart", "package", str(pkg_dir), "--json"],
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
     )
     if r.returncode != 0:
-        raise RuntimeError((r.stderr.strip() or r.stdout.strip() or "octoctl failed").splitlines()[-1])
+        raise RuntimeError(
+            (r.stderr.strip() or r.stdout.strip() or "octoctl failed").splitlines()[-1]
+        )
     return json.loads(r.stdout)
 
 
@@ -391,7 +416,9 @@ def carried_by(pkg, sem, target):
 
 def import_alias(manifest, sem, rev):
     """The import alias package.cue uses for <semver>/r<rev>."""
-    m = re.search(rf'(\w+)\s+"([^"]*/{re.escape(sem)}/r{rev}:ver)"', manifest.read_text())
+    m = re.search(
+        rf'(\w+)\s+"([^"]*/{re.escape(sem)}/r{rev}:ver)"', manifest.read_text()
+    )
     return m.group(1) if m else None
 
 
@@ -418,7 +445,7 @@ def add_import(manifest, module, pkg_rel, sem, rev, alias):
     text = manifest.read_text()
     m = re.search(r"^import \(", text, re.M)
     if m:
-        insert, at = f"\t{alias} \"{path}\"\n", m.end()
+        insert, at = f'\t{alias} "{path}"\n', m.end()
     else:
         m = re.search(r'^import .*"([^"]+)"\s*$', text, re.M)
         if not m:
@@ -440,8 +467,9 @@ def add_variant(cue, key, image):
 
 def run_chart_version(root, ver_dir, new_ver):
     subprocess.run(
-        ["octoctl", "octo", "chart", "version", ver_dir, new_ver],
-        cwd=root, check=True,
+        ["octoctl", "octo", "chart", "copy", ver_dir, new_ver],
+        cwd=root,
+        check=True,
     )
 
 
@@ -449,7 +477,7 @@ def fix_library_package(root, pkg_dir, pkg, fixes):
     """Apply one package's stale-tag fixes.
 
     A moved upstream version publishes a new version dir via `octoctl octo
-    chart version` and re-points every binding on the old version; a moved
+    chart copy` and re-points every binding on the old version; a moved
     image within the same version lands as r<N+1> (version dirs are
     immutable), updating or adding the variant entry and re-pointing the
     tags; when the version already carries the target image, only the
@@ -458,13 +486,15 @@ def fix_library_package(root, pkg_dir, pkg, fixes):
     manifest = pkg_dir / "package.cue"
     rel_pkg = pkg_dir.relative_to(root).as_posix()
     # The same package relative to packages/, which is what import paths and
-    # `octoctl octo chart version` take.
+    # `octoctl octo chart copy` take.
     pkg_rel = pkg_dir.relative_to(packages_root(root)).as_posix()
     by_version = {}
     for f in fixes:
         sem, key = find_binding(pkg, f["image"])
         if sem is None:
-            raise RuntimeError(f"{f['tag']}: no version of {rel_pkg} carries image {f['image']}")
+            raise RuntimeError(
+                f"{f['tag']}: no version of {rel_pkg} carries image {f['image']}"
+            )
         f["sem"], f["key"] = sem, key
         by_version.setdefault(sem, []).append(f)
 
@@ -474,13 +504,17 @@ def fix_library_package(root, pkg_dir, pkg, fixes):
         bump = [f for f in group if core_tuple(f["new"]) > vcore]
         same = [f for f in group if core_tuple(f["new"]) == vcore]
         for f in [f for f in group if core_tuple(f["new"]) < vcore]:
-            print(f"SKIP               {rel_pkg}:{f['tag']:16} newest {f['new']} is older than {sem}")
+            print(
+                f"SKIP               {rel_pkg}:{f['tag']:16} newest {f['new']} is older than {sem}"
+            )
 
         if bump:
             new_core = max(core_tuple(f["new"]) for f in group)
             new_sem = "v" + ".".join(map(str, new_core))
             if (pkg_dir / new_sem).exists():
-                print(f"SKIP               {rel_pkg}: {new_sem} already exists; re-point by hand")
+                print(
+                    f"SKIP               {rel_pkg}: {new_sem} already exists; re-point by hand"
+                )
                 continue
             run_chart_version(root, f"{rel_pkg}/{sem}/r{rev}", new_sem)
             new_cue = pkg_dir / new_sem / "r1" / "version.cue"
@@ -488,7 +522,9 @@ def fix_library_package(root, pkg_dir, pkg, fixes):
                 fix(new_cue, f["image"], f["new"])
             if new_core[0] == vcore[0]:
                 text = manifest.read_text()
-                manifest.write_text(text.replace(f"{sem}/r{rev}:ver", f"{new_sem}/r1:ver"))
+                manifest.write_text(
+                    text.replace(f"{sem}/r{rev}:ver", f"{new_sem}/r1:ver")
+                )
             else:
                 # A major move (only a majorless tag such as `latest` gets
                 # one) must not drag the same-major tags with it: give it
@@ -496,9 +532,16 @@ def fix_library_package(root, pkg_dir, pkg, fixes):
                 alias = import_alias(manifest, new_sem, 1)
                 if alias is None:
                     alias = f"v{new_core[0]}"
-                    module = re.search(r"\"(.+)/packages/", manifest.read_text()).group(1)
+                    module = re.search(r"\"(.+)/packages/", manifest.read_text()).group(
+                        1
+                    )
                     add_import(manifest, module, pkg_rel, new_sem, 1, alias)
-                rebinds = {f["tag"]: f"{alias}.#Service" if f["key"] is None else f'{alias}.variants."{f["key"]}"' for f in bump}
+                rebinds = {
+                    f["tag"]: f"{alias}.#Service"
+                    if f["key"] is None
+                    else f'{alias}.variants."{f["key"]}"'
+                    for f in bump
+                }
                 rebind_tags(manifest, rebinds)
             continue
 
@@ -508,12 +551,18 @@ def fix_library_package(root, pkg_dir, pkg, fixes):
             key2 = carried_by(pkg, sem, target)
             if key2 is not False:
                 alias = import_alias(manifest, sem, rev)
-                value = f"{alias}.#Service" if key2 is None else f'{alias}.variants."{key2}"'
+                value = (
+                    f"{alias}.#Service"
+                    if key2 is None
+                    else f'{alias}.variants."{key2}"'
+                )
                 rebind_tags(manifest, {f["tag"]: value})
                 continue
             new_rev = rev + 1
             if (pkg_dir / sem / f"r{new_rev}").exists():
-                print(f"SKIP               {rel_pkg}: {sem}/r{new_rev} already exists; edit it by hand")
+                print(
+                    f"SKIP               {rel_pkg}: {sem}/r{new_rev} already exists; edit it by hand"
+                )
                 continue
             run_chart_version(root, f"{rel_pkg}/{sem}/r{rev}", f"r{new_rev}")
             new_cue = pkg_dir / sem / f"r{new_rev}" / "version.cue"
@@ -525,7 +574,9 @@ def fix_library_package(root, pkg_dir, pkg, fixes):
                 alias = import_alias(manifest, sem, rev)
                 rebind_tags(manifest, {f["tag"]: f'{alias}.variants."{tv}"'})
             text = manifest.read_text()
-            manifest.write_text(text.replace(f"{sem}/r{rev}:ver", f"{sem}/r{new_rev}:ver"))
+            manifest.write_text(
+                text.replace(f"{sem}/r{rev}:ver", f"{sem}/r{new_rev}:ver")
+            )
 
 
 def check_library(root, do_fix, only=None):
@@ -538,7 +589,9 @@ def check_library(root, do_fix, only=None):
         return 1
     for pkg_dir in library_package_dirs(root):
         label = pkg_dir.relative_to(root).as_posix()
-        if only is not None and not any(label == p or label.startswith(p + "/") for p in only):
+        if only is not None and not any(
+            label == p or label.startswith(p + "/") for p in only
+        ):
             continue
         try:
             pkg = read_package(pkg_dir)
@@ -567,24 +620,39 @@ def check_library(root, do_fix, only=None):
                 ok = cur == newest
             tag_label = f"{label}:{tag}"
             if ok:
-                print(f"OK                 {tag_label:44} image={image} newest={newest}")
+                print(
+                    f"OK                 {tag_label:44} image={image} newest={newest}"
+                )
                 continue
             stale += 1
             if do_fix:
-                fixes.append({"tag": tag, "image": image, "cur": cur,
-                              "new": pick_tag(tag, tags_cache[image], channels)})
+                fixes.append(
+                    {
+                        "tag": tag,
+                        "image": image,
+                        "cur": cur,
+                        "new": pick_tag(tag, tags_cache[image], channels),
+                    }
+                )
             else:
-                print(f"STALE              {tag_label:44} image={image} newest={newest}")
+                print(
+                    f"STALE              {tag_label:44} image={image} newest={newest}"
+                )
         if fixes:
             fix_library_package(root, pkg_dir, pkg, fixes)
             try:
                 read_package(pkg_dir)
             except (RuntimeError, json.JSONDecodeError) as e:
                 stale += 1
-                print(f"FAIL               {label:28} fix left the package unreadable: {e}")
+                print(
+                    f"FAIL               {label:28} fix left the package unreadable: {e}"
+                )
             for f in fixes:
-                print(f"FIXED->{f['new']:10} {label}:{f['tag']:16} image={f['image']} newest={f['new']}")
+                print(
+                    f"FIXED->{f['new']:10} {label}:{f['tag']:16} image={f['image']} newest={f['new']}"
+                )
     return 1 if stale and not do_fix else 0
+
 
 def chart_examples(chart_dir):
     """Yield (name, kind, path) for the accepted example layouts, mirroring
@@ -628,7 +696,9 @@ def check_apps(root):
         if not examples:
             if ex_dir.is_dir():
                 failed += 1
-                print(f"FAIL (no examples found)  {rel} (expected */values.yaml or */compose.yaml)")
+                print(
+                    f"FAIL (no examples found)  {rel} (expected */values.yaml or */compose.yaml)"
+                )
             else:
                 print(f"SKIP (no examples)  {rel}")
             continue
@@ -657,14 +727,20 @@ def check_apps(root):
                     compose.write_text(text)
                 r = subprocess.run(
                     [octoctl, "octo", "config", "validate"],
-                    cwd=td, capture_output=True, text=True,
+                    cwd=td,
+                    capture_output=True,
+                    text=True,
                 )
             ok = r.returncode == 0
             if not ok:
                 failed += 1
             print(f"{'OK' if ok else 'FAIL':5}              {rel} ({ex_rel})")
             if not ok:
-                print(r.stderr.strip().splitlines()[-1] if r.stderr.strip() else "validate failed")
+                print(
+                    r.stderr.strip().splitlines()[-1]
+                    if r.stderr.strip()
+                    else "validate failed"
+                )
     return 1 if failed else 0
 
 
@@ -685,7 +761,7 @@ import ver "__IMPORT__:ver"
 services: "svc": ver.__EXPR__
 """
 
-RENDER_PORTS = r'''package render
+RENDER_PORTS = r"""package render
 
 import (
 	"strings"
@@ -701,7 +777,7 @@ _bound: {for k, v in ver.__EXPR__.#Ports {
 }}
 
 services: "svc": ver.__EXPR__ & (pt.#Publish & {s: _bound}).out
-'''
+"""
 
 
 def render_service(root, import_path, expr, with_ports, module):
@@ -716,7 +792,9 @@ def render_service(root, import_path, expr, with_ports, module):
     try:
         (work / "render.cue").write_text(src)
         r = subprocess.run(
-            ["cue", "export", "--out", "yaml", str(work)], capture_output=True, text=True
+            ["cue", "export", "--out", "yaml", str(work)],
+            capture_output=True,
+            text=True,
         )
         if r.returncode != 0:
             detail = r.stderr.strip().splitlines() or ["cue export failed"]
@@ -731,7 +809,10 @@ def validate_compose(octoctl, body):
     with tempfile.TemporaryDirectory() as td:
         (Path(td) / "compose.yaml").write_text("name: pkg-check\n" + body)
         return subprocess.run(
-            [octoctl, "octo", "config", "validate"], cwd=td, capture_output=True, text=True
+            [octoctl, "octo", "config", "validate"],
+            cwd=td,
+            capture_output=True,
+            text=True,
         )
 
 
@@ -755,7 +836,9 @@ def check_packages(root, only=None):
     failed = 0
     for pkg_dir in library_package_dirs(root):
         label = pkg_dir.relative_to(root).as_posix()
-        if only is not None and not any(label == p or label.startswith(p + "/") for p in only):
+        if only is not None and not any(
+            label == p or label.startswith(p + "/") for p in only
+        ):
             continue
         pkg_rel = pkg_dir.relative_to(packages_root(root)).as_posix()
         try:
@@ -769,7 +852,9 @@ def check_packages(root, only=None):
             version_cue = pkg_dir / sem / f"r{rev}" / "version.cue"
             with_ports = "#Ports:" in version_cue.read_text()
             targets = [(None, "#Service")]
-            targets += [(k, f'variants."{k}"') for k in sorted(meta.get("variants") or {})]
+            targets += [
+                (k, f'variants."{k}"') for k in sorted(meta.get("variants") or {})
+            ]
             for key, expr in targets:
                 name = f"{label}:{sem}/r{rev}" + (f"/{key}" if key else "")
                 import_path = f"{module}/packages/{pkg_rel}/{sem}/r{rev}"
@@ -785,7 +870,11 @@ def check_packages(root, only=None):
                     failed += 1
                 print(f"{'OK' if ok else 'FAIL':5}              {name}")
                 if not ok:
-                    print(r.stderr.strip().splitlines()[-1] if r.stderr.strip() else "validate failed")
+                    print(
+                        r.stderr.strip().splitlines()[-1]
+                        if r.stderr.strip()
+                        else "validate failed"
+                    )
     return 1 if failed else 0
 
 
@@ -843,7 +932,7 @@ def check_upstream(root, do_fix):
     the same major are history. Upstream majors are read from the newest local
     dir's image repo; only majors above the newest local one are added, older
     upstream majors are ignored. --fix bumps stale majors and scaffolds the
-    missing ones with `octoctl octo chart version` (copied from the current
+    missing ones with `octoctl octo chart copy` (copied from the current
     newest dir, chaining across several new majors), then rewrites the old
     version string in the remaining CUE files (e.g. config.cue defaults).
     New majors copy the previous major's config forward - review them for
@@ -878,8 +967,10 @@ def check_upstream(root, do_fix):
                 return None, None
             if ref not in tags_cache:
                 tags_cache[ref] = [
-                    t.removeprefix("v") for t in all_tags(ref)
-                    if core_tuple(t.removeprefix("v")) and not variant(t.removeprefix("v"))
+                    t.removeprefix("v")
+                    for t in all_tags(ref)
+                    if core_tuple(t.removeprefix("v"))
+                    and not variant(t.removeprefix("v"))
                 ]
             return ref, tags_cache[ref]
 
@@ -902,14 +993,18 @@ def check_upstream(root, do_fix):
             if newest and core_tuple(newest) > core_tuple(cur):
                 stale += 1
                 if do_fix:
-                    new_sem, new_dir, padded = scaffold_release(root, r_dir, cur, newest)
+                    new_sem, new_dir, padded = scaffold_release(
+                        root, r_dir, cur, newest
+                    )
                     print(f"FIXED->{new_sem:10} {label:28} {sem} -> {new_sem}")
                     if major == top_major:
                         head = (new_sem, new_dir, padded)
                 else:
                     print(f"STALE              {label:28} {sem} -> v{newest}")
             else:
-                print(f"OK                 {label:28} {sem} is newest v{major} upstream")
+                print(
+                    f"OK                 {label:28} {sem} is newest v{major} upstream"
+                )
 
         # Upstream majors above the newest local one get their own release dir,
         # chained from the current head.
@@ -925,28 +1020,58 @@ def check_upstream(root, do_fix):
             newest = max((t for t in pure if core_tuple(t)[0] == major), key=core_tuple)
             stale += 1
             if do_fix:
-                new_sem, new_dir, padded = scaffold_release(root, head_dir, head_cur, newest)
-                print(f"FIXED->{new_sem:10} {label:28} {head_sem} -> {new_sem} (new major)")
+                new_sem, new_dir, padded = scaffold_release(
+                    root, head_dir, head_cur, newest
+                )
+                print(
+                    f"FIXED->{new_sem:10} {label:28} {head_sem} -> {new_sem} (new major)"
+                )
                 head_sem, head_dir, head_cur = new_sem, new_dir, padded
             else:
-                print(f"NEW-MAJOR          {label:28} upstream v{newest} has no local dir")
+                print(
+                    f"NEW-MAJOR          {label:28} upstream v{newest} has no local dir"
+                )
     return 1 if stale and not do_fix else 0
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--charts-root", default=str(Path(__file__).resolve().parent.parent))
+    ap.add_argument(
+        "--charts-root", default=str(Path(__file__).resolve().parent.parent)
+    )
     sub = ap.add_subparsers(dest="cmd")
-    lib = sub.add_parser("library", help="check library package tags against upstream tags")
-    lib.add_argument("--fix", action="store_true", help="publish new version dirs and re-point the stale bindings")
-    lib.add_argument("paths", nargs="*",
-                     help="only check these packages (e.g. packages/library/postgres or a changed file path)")
+    lib = sub.add_parser(
+        "library", help="check library package tags against upstream tags"
+    )
+    lib.add_argument(
+        "--fix",
+        action="store_true",
+        help="publish new version dirs and re-point the stale bindings",
+    )
+    lib.add_argument(
+        "paths",
+        nargs="*",
+        help="only check these packages (e.g. packages/library/postgres or a changed file path)",
+    )
     sub.add_parser("apps", help="validate every app chart and its examples")
-    pkgs = sub.add_parser("packages", help="render every package version and variant as a compose service and validate it")
-    pkgs.add_argument("paths", nargs="*",
-                      help="only check these packages (e.g. packages/library/redis or a changed file path)")
-    up = sub.add_parser("upstream", help="check every local app major against its newest same-major upstream tag; report newer upstream majors")
-    up.add_argument("--fix", action="store_true", help="bump stale majors and scaffold newer upstream majors via `octoctl octo chart version`")
+    pkgs = sub.add_parser(
+        "packages",
+        help="render every package version and variant as a compose service and validate it",
+    )
+    pkgs.add_argument(
+        "paths",
+        nargs="*",
+        help="only check these packages (e.g. packages/library/redis or a changed file path)",
+    )
+    up = sub.add_parser(
+        "upstream",
+        help="check every local app major against its newest same-major upstream tag; report newer upstream majors",
+    )
+    up.add_argument(
+        "--fix",
+        action="store_true",
+        help="bump stale majors and scaffold newer upstream majors via `octoctl octo chart copy`",
+    )
     args = ap.parse_args()
     root = Path(args.charts_root)
     cmds = [args.cmd] if args.cmd else ["apps", "packages", "library", "upstream"]
@@ -957,9 +1082,23 @@ def main():
         elif cmd == "upstream":
             rc |= check_upstream(root, getattr(args, "fix", False))
         elif cmd == "packages":
-            rc |= check_packages(root, {p for p in (normalize_package_path(x) for x in getattr(args, "paths", [])) if p} or None)
+            rc |= check_packages(
+                root,
+                {
+                    p
+                    for p in (
+                        normalize_package_path(x) for x in getattr(args, "paths", [])
+                    )
+                    if p
+                }
+                or None,
+            )
         else:
-            only = {p for p in (normalize_package_path(x) for x in getattr(args, "paths", [])) if p}
+            only = {
+                p
+                for p in (normalize_package_path(x) for x in getattr(args, "paths", []))
+                if p
+            }
             rc |= check_library(root, getattr(args, "fix", False), only or None)
     return rc
 
